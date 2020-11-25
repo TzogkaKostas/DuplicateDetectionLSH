@@ -1,0 +1,59 @@
+
+import pandas as pd
+from nearpy import Engine
+from nearpy.hashes import RandomBinaryProjections
+from sklearn.feature_extraction.text import TfidfVectorizer, CountVectorizer
+
+train_file = "q2a/corpusTrain.csv"
+test_file = "q2a/corpusTest.csv"
+
+def get_train_data(train_file):
+	return pd.read_csv(train_file, sep=',')
+
+def get_test_data(test_file):
+	return pd.read_csv(test_file, sep=',')
+
+def data_vectorization(df_train, df_test):
+	tfidf_vectorizer = CountVectorizer(stop_words='english')
+	X_train = tfidf_vectorizer.fit_transform(df_train['Content'])
+	X_test = tfidf_vectorizer.transform(df_test['Content'])
+
+	return X_train, X_test
+
+def create_random_projection_LSH_index(X_train, df_train, dimension):
+	rbp = RandomBinaryProjections('rbp', 10)
+	engine = Engine(dimension, lshashes=[rbp])
+
+	for vector, id in zip(X_train, df_train['Id']):
+		# print(vector.shape)
+		# print(vector.toarray()[0])
+		print(vector.transpose())
+		engine.store_vector(vector.transpose(), id)
+
+	return engine
+
+def run_random_projection_lsh_queries(lsh, X_test):
+	i = 0
+	num_of_duplicates = 0
+	for vector in X_test:
+		ids = lsh.neighbours(vector)
+		if ids:
+			num_of_duplicates += len(ids)
+		if i == 100:
+			break
+		i = i + 1
+
+	print("LSH duplicates: ", num_of_duplicates)
+
+
+if __name__ == "__main__":
+	df_train = get_train_data(train_file)
+	df_test = get_test_data(test_file)
+
+	X_train, X_test = data_vectorization(df_train, df_test)
+	dimension = X_train.shape[1]
+
+	lsh = create_random_projection_LSH_index(X_train, df_train, dimension)
+	print("done index")
+
+	run_random_projection_lsh_queries(lsh, df_train, df_test, X_test)

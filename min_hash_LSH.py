@@ -21,28 +21,29 @@ def get_min_hash(content):
 
 	return min_hash
 
-def create_LSH_index(df_train):
+def create_minHash_LSH_index(df_train):
 	lsh = MinHashLSH(threshold=THRESHOLD, num_perm=128)
 	i = 0
-	for _, row in df_train.iterrows():
-		lsh.insert(row['Id'], get_min_hash(row['Content']))
-		if i == 1000:
-			break
-		i = i + 1
+	with lsh.insertion_session() as session:
+		for _, row in df_train.iterrows():
+			session.insert(row['Id'], get_min_hash(row['Content']))
+			if i == 100:
+				break
+			i = i + 1
 
 	return lsh
 
 def get_row(df_train, ids):
 	return df_train.loc[df_train['Id'] == ids[0]]['Content'].values[0]
 
-def run_lsh_queries(lsh, df_train, df_test):
+def run_minHash_lsh_queries(lsh, df_train, df_test):
 	i = 0
 	num_of_duplicates = 0
 	for _, row in df_test.iterrows():
 		ids = lsh.query(get_min_hash(row['Content']))
 		if ids:
 			num_of_duplicates += len(ids)
-		if i == 1000:
+		if i == 100:
 			break
 		i = i + 1
 
@@ -79,8 +80,8 @@ if __name__ == "__main__":
 	df_train = get_train_data(train_file)
 	df_test = get_test_data(test_file)
 
-	run_exact_queries(df_train, df_test)
-	exit()
+	# run_exact_queries(df_train, df_test)
+	# exit()
 
-	lsh = create_LSH_index(df_train)
-	run_lsh_queries(lsh, df_train, df_test)
+	lsh = create_minHash_LSH_index(df_train)
+	run_minHash_lsh_queries(lsh, df_train, df_test)
