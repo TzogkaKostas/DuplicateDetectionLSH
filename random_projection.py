@@ -1,8 +1,9 @@
 import pandas as pd
-import sklearn
 from sklearn.feature_extraction.text import TfidfVectorizer, CountVectorizer
 from sklearn.random_projection import GaussianRandomProjection
-from simhash import Simhash, SimhashIndex
+from nearpy import Engine
+from nearpy.hashes import RandomBinaryProjections
+from math import log, log2, log10
 
 train_file = "q2a/corpusTrain.csv"
 test_file = "q2a/corpusTest.csv"
@@ -20,49 +21,54 @@ def data_vectorization(df_train, df_test):
 
 	return X_train, X_test
 
-def create_simHash_LSH_index(X_train, df_train, K_param):
+def create_random_projection_LSH_index(X_train, df_train, dimension, K_param):
+	rbp = RandomBinaryProjections('rbp', K_param)
+	engine = Engine(dimension, lshashes=[rbp])
+
 	i = 0
-	objects = []
 	for vector, id in zip(X_train, df_train['Id']):
-		print(vector)
-		val = Simhash(vector)
-		print(val)
-		objects += [(str(id), Simhash(vector))]
+		engine.store_vector(vector.transpose(), id)
 
-		if i == 10:
-			break
-		i = i + 1
+		# if i == 10:
+		# 	break
+		# i = i + 1
 
-	return SimhashIndex(objects, K_param)
+	return engine
 
-def run_sim_hash_lsh_queries(simHash_lsh, X_test):
+def run_random_projection_lsh_queries(lsh, X_test):
 	i = 0
 	num_of_duplicates = 0
 	for vector in X_test:
-		ids = simHash_lsh.get_near_dups(SimhashIndex(vector))
+		ids = lsh.neighbours(vector.transpose())
 		if ids:
 			# num_of_duplicates += len(ids)
 			num_of_duplicates += 1
 		
-		if i == 10:
-			break
+		# if i == 10:
+		# 	break
 		i = i + 1
+		print(i)
 
 	print("LSH duplicates: ", num_of_duplicates)
 
-if __name__ == "__main__":
 
+if __name__ == "__main__":
 	df_train = get_train_data(train_file)
 	df_test = get_test_data(test_file)
 
 	X_train, X_test = data_vectorization(df_train, df_test)
-	dimension = X_train.shape[1]
 
-	transformer = GaussianRandomProjection(3)
+	eps = 0.1
+	dimension = int(log10(df_train.shape[0])//(eps**2))
+	K_param = 2
+	print("size, eps^2, dimension, K", df_train.shape[0], eps**2, dimension, K_param)
+
+	transformer = GaussianRandomProjection(dimension)
 	X_train_projected = transformer.fit_transform(X_train)
 	X_test_projected = transformer.transform(X_test)
+	
+	lsh = create_random_projection_LSH_index(X_train_projected, df_train, dimension, 2)
+	print("done index")
+	# exit()
 
-	simHash_lsh = create_simHash_LSH_index(X_train_projected, df_train, 3)
-
-	run_sim_hash_lsh_queries(simHash_lsh, X_test_projected)
-
+	run_random_projection_lsh_queries(lsh, X_test_projected)
