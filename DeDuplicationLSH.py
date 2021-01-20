@@ -14,10 +14,6 @@ from scipy.spatial.distance import cdist
 train_file_q2a = "q2a/corpusTrain.csv"
 test_file_q2a = "q2a/corpusTest.csv"
 
-train_file_q2b = "q2a/train.csv"
-test_file_q2b = "q2a/test_without_labels.csv"
-
-
 def get_train_data(train_file):
 	return pd.read_csv(train_file, sep=',')
 
@@ -46,26 +42,25 @@ def jaccard_similarity(text1, text2):
 def is_there_exact_question(test_question, train_data, threshold):
 	i = 0
 	for train_question in train_data:
-		# if jaccard_similarity(train_question, test_question) > threshold:
-		if cdist(train_question, test_question, 'jaccard') > threshold:
+		if jaccard_similarity(train_question, test_question) > threshold:
 			return True
 
-		if i == 100:
+		if i == 500000:
 			break
 		i += 1
 	
 	return False
 
 def run_exact_queries_jaccard(train_data, test_data, threshold):
+	i = 0
 	num_of_duplicates = 0
-	for i in range(test_data.shape[0]):
-		max_jaccard_value = max(cdist(test_data[i], train_data)[0])
-		if max_jaccard_value > threshold:
+	for test_question in test_data:
+		if is_there_exact_question(test_question, train_data, threshold) > threshold:
 			num_of_duplicates += 1
 
-		if i == 3:
+		if i == 100:
 			break
-		# i += 1
+		i += 1
 
 	print("Exact duplicates: ", num_of_duplicates)
 
@@ -96,7 +91,7 @@ def create_minHash_LSH_index(df_train, threshold, perms):
 		for _, row in df_train.iterrows():
 			session.insert(row['Id'], get_min_hash(row['Content'], perms))
 
-			# if i == 100:
+			# if i == 500000:
 			# 	break
 			# i = i + 1
 
@@ -175,39 +170,17 @@ def run_sim_hash_lsh_queries(simHash_lsh, df_test, X_train, X_test, threshold):
 
 
 if __name__ == "__main__":
-	df_train = get_train_data(train_file_q2b)
-	df_test = get_test_data(test_file_q2b)
-
-
-
-
-
-
-
-
-
-
-	exit()
-
-
-
 	df_train = get_train_data(train_file_q2a)
 	df_test = get_test_data(test_file_q2a)
 
-	######################### Exact - Jaccard #########################
-	print("\t\t\tExact - Jaccard:")
-	start = time.time()
-	X_train, X_test = data_vectorization(df_train['Content'], df_test['Content'])
-	print(type(X_train))
-	print(type(X_test))
-	print(X_train.shape)
-	print(X_test.shape)
-	# run_exact_queries_jaccard(X_train, X_test, 0.8)
-	print(cdist(X_test, X_train, 'jaccard'))
-	print("QueryTime: ", time.time() - start)
+	print(df_train['Content'])
 	exit()
-
-
+	######################### Exact - Jaccard #########################
+	# print("\t\t\tExact - Jaccard:")
+	# start = time.time()
+	# run_exact_queries_jaccard(df_train['Content'], df_test['Content'], 0.8)
+	# print("QueryTime: ", time.time() - start)
+	# exit()
 
 	######################### Exact - Cosine #########################
 	# print("\t\t\tExact - Cosine:")
@@ -220,22 +193,22 @@ if __name__ == "__main__":
 
 
 	######################### LSH - cosine - simHash #########################
-	print("\t\t\tLSH - Cosine - simHash:")
-	X_train, X_test = data_vectorization(df_train['Content'], df_test['Content'])
-	for K_param in range(6, 11):
-		start = time.time()
-		simHash_lsh = create_simHash_LSH_index(df_train, K_param)
-		buildTile = time.time() - start
-		print("BuildTime: ", buildTile, "- K:", K_param)
+	# print("\t\t\tLSH - Cosine - simHash:")
+	# X_train, X_test = data_vectorization(df_train['Content'], df_test['Content'])
+	# for K_param in range(6, 11):
+	# 	start = time.time()
+	# 	simHash_lsh = create_simHash_LSH_index(df_train, K_param)
+	# 	buildTile = time.time() - start
+	# 	print("BuildTime: ", buildTile, "- K:", K_param)
 
-		start = time.time()
-		duplicates = run_sim_hash_lsh_queries(simHash_lsh, df_test, X_train,
-				X_test, 0.8)
-		queryTime = time.time() - start
-		print("QueryTime: ", queryTime)
-		print("#Duplicates: ", duplicates)
+	# 	start = time.time()
+	# 	duplicates = run_sim_hash_lsh_queries(simHash_lsh, df_test, X_train,
+	# 			X_test, 0.8)
+	# 	queryTime = time.time() - start
+	# 	print("QueryTime: ", queryTime)
+	# 	print("#Duplicates: ", duplicates)
 
-		print("TotalTime: ", buildTile + queryTime, "\n")
+	# 	print("TotalTime: ", buildTile + queryTime, "\n")
 
 
 
